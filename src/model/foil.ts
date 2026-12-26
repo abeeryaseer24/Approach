@@ -1,0 +1,14 @@
+/** Air round a wing section: the exact flow for a Joukowski shape, with a simple rule for when it lets go. */
+const R = Math.PI / 180; type C = [number, number]; const mul = (a: C, b: C): C => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], div = (a: C, b: C): C => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; }, root = (z: C): C => { const r = Math.hypot(z[0], z[1]), a = Math.atan2(z[1], z[0]) / 2, s = Math.sqrt(r); return [s * Math.cos(a), s * Math.sin(a)]; };
+export class Foil { c: C; r: number; beta: number; chord: number; x0: number;
+  constructor(thick: number, camber: number) { const e = thick / 1.3, m = camber * 2; this.c = [-e, m]; this.r = Math.hypot(1 + e, m); this.beta = Math.asin(m / this.r); const s = this.surface(200), xs = s.map(p => p[0]); this.x0 = Math.min(...xs); this.chord = Math.max(...xs) - this.x0; }
+  surface(n = 120): C[] { return Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, z: C = [this.c[0] + this.r * Math.cos(a), this.c[1] + this.r * Math.sin(a)], w = div([1, 0], z); return [z[0] + w[0], z[1] + w[1]]; }); }
+  /** Lift coefficient of the ideal flow at an angle in degrees. */
+  ideal(deg: number) { return (8 * Math.PI * this.r * Math.sin(deg * R + this.beta)) / this.chord; }
+  /** 0 while the air follows the wing, 1 when it has let go. */
+  loose(deg: number) { const top = 14 + 6 * Math.min(0.2, this.beta), t = (Math.abs(deg + 0) - top) / 4; return 1 / (1 + Math.exp(-t * 4)); }
+  lift(deg: number) { const s = this.loose(deg), i = this.ideal(deg) * 0.92; return i * (1 - s) + s * 1.05 * Math.sin(2 * deg * R); }
+  drag(deg: number) { const s = this.loose(deg); return 0.008 + 0.006 * this.lift(deg) ** 2 * (1 - s) + s * (0.05 + 1.7 * Math.sin(deg * R) ** 2); }
+  /** Speed of the air at a point, as a share of the free stream, or null inside the wing. */
+  at(x: number, y: number, deg: number): C | null { const z: C = [x, y], d = root([x * x - y * y - 4, 2 * x * y]); let q: C = [(z[0] + d[0]) / 2, (z[1] + d[1]) / 2]; const p: C = [(z[0] - d[0]) / 2, (z[1] - d[1]) / 2], far = (v: C) => Math.hypot(v[0] - this.c[0], v[1] - this.c[1]); if (far(p) > far(q)) q = p; const s: C = [q[0] - this.c[0], q[1] - this.c[1]], m = Math.hypot(s[0], s[1]); if (m < this.r * 0.999) return null; const a = deg * R, g = 2 * this.r * Math.sin(a + this.beta) * (1 - this.loose(deg) * 0.65); const e1: C = [Math.cos(a), -Math.sin(a)], e2: C = [Math.cos(a), Math.sin(a)], s2 = mul(s, s), t = div([e2[0] * this.r ** 2, e2[1] * this.r ** 2], s2), v = div([0, g], s); const w: C = [e1[0] - t[0] + v[0], e1[1] - t[1] + v[1]], q2 = mul(q, q), jac: C = [1 - q2[0] / (q2[0] ** 2 + q2[1] ** 2), q2[1] / (q2[0] ** 2 + q2[1] ** 2)]; if (Math.hypot(jac[0], jac[1]) < 0.02) return [1, 0]; const o = div(w, jac); return [Math.max(-3, Math.min(3, o[0])), Math.max(-3, Math.min(3, -o[1]))]; }
+}
