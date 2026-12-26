@@ -1,24 +1,48 @@
 # Approach
 
-Dhaka air traffic control. Bring aircraft down to one runway through storms, wake and fuel emergencies, then take the controls and land one yourself.
+Thirteen flying labs: control the traffic, fly the aircraft, and see why any of it works. Everything is in 3D, runs in the browser and can be changed while it runs.
 
-- **Air traffic control**: a 3D airspace over Dhaka with holding stacks, departures, moving storms and five shifts. Drag from an aircraft to turn it. A computer controller can show you how.
-- **Fly the approach**: a 737, ATR 72 or 777 on the way in to runway 14, from the cockpit, behind or beside the runway. Works with the keyboard, a gamepad, touch, or an RC transmitter on USB. Crosswind, gusts, a downburst, haze and night.
-- **Wake**: the two vortices behind a landing jet, and what they do to the aircraft that follows.
+Open it: https://abeeryaseer24.github.io/Approach/
+
+**Control the traffic.** Bring everyone down to one runway at Dhaka through storms, wake and fuel emergencies. Keep crossing aircraft apart high over the coast. Watch a holding stack grow when arrivals outpace the runway, and see the collision box tell one crew to climb and the other to descend.
+
+**In the cockpit.** Land a 737, ATR 72 or 777 with a keyboard, gamepad, touch or an RC transmitter on USB. Lose an engine and choose between going and stopping. Glide with no engines at all, fly through a downburst, and follow the two landing beams.
+
+**How flying works.** Air round a wing until it stalls, the spinning wake behind a heavy jet, shortest and quickest paths round the Earth, and six ways to fill a cabin.
 
 ## Run it
 
+Needs Node 24 or newer.
+
 ```
-npm install
-npm run dev
+npm ci
+npm run dev      # http://localhost:5204
+npm test         # model checks
+npm run build    # static site in dist/
 ```
 
-`npm test` runs the checks and `npm run build` makes a static site in `dist`.
+The flight model and the wake are written in Rust and compiled to WebAssembly. The compiled file is in the repository. To change it, install the `wasm32-unknown-unknown` target and run `npm run core`.
 
-The flight model and the wake are written in Rust, in `core/`, and compiled to WebAssembly. The compiled file is included, so Rust is only needed to change it: install Rust with the `wasm32-unknown-unknown` target, then `npm run core`.
+## The physics
 
-## What it models
+- **Flying**: six-axis flight at 240 steps a second, with stall, ground effect, engine lag, gusts, sprung wheels and tyres that slide.
+- **Wake**: vortex pairs with ground images, wind drift and decay, and the ICAO spacing by weight class.
+- **Upper sector**: all pairs run forward six minutes, and a controller that takes the smallest change that keeps everyone clear.
+- **Collision box**: time to closest approach, with the TCAS II thresholds for high altitude.
+- **Go or stop**: both choices integrated from the same failure, with V1 where they need the same runway.
+- **Downburst**: Oseguera and Bowles, 1988. **Wing**: exact flow for a Joukowski section, with a simple stall rule.
+- **Routes**: great circles, constant headings, and a search for the quickest path through a wind belt.
 
-Six-axis flight at 240 steps a second with stall, ground effect, engine lag, gusts, wind that weakens near the ground, sprung wheels and tyres that slide. Vortex pairs with ground images, wind drift and decay. ICAO wake spacing by weight class.
+## Limits
 
-The runway's direction and length follow Dhaka's real one. The entry points, airlines and procedures are invented. Do not use this for flight training or navigation.
+- The runway's direction and length follow Dhaka's real one. The entry points, airlines and procedures are invented.
+- Each page says at the bottom what it leaves out.
+- Not for flight training or navigation.
+
+## Layout
+
+- `core` Rust flight and wake
+- `src/model` the models, with their tests
+- `src/labs` one file for each new 3D page
+- `src/lab` the 3D stage, materials and controls they share
+- `src/views` traffic control, flying and wake
